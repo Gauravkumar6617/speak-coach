@@ -7,12 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CoachAvatar } from '@/components/avatar';
 import { CallView } from '@/components/call-view';
 import { MicRing } from '@/components/mic-ring';
+import { SayHelp, useSayHelp } from '@/components/say-help';
 import { SelfView } from '@/components/self-view';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Icon, Note } from '@/components/ui';
 import { Radius, Spacing, useTabInset } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { assess, canTranscribe, chatReply, config, CUT, type ChatMessage } from '@/lib/api';
+import { helpPrompt } from '@/lib/claude';
 import { SILENCE_SECONDS, useWavRecorder } from '@/lib/recorder';
 import { randomScene, randomTopic } from '@/lib/topics';
 import { type Accent, ACCENTS, loadVoicePref, saveVoicePref, speak, SPEEDS, stopSpeaking, type VoicePref } from '@/lib/voice';
@@ -43,13 +45,14 @@ const CUT_AFTER = [12, 25];
 export function Conversation({ mode }: { mode: Mode }) {
   const theme = useTheme();
   const tabInset = useTabInset();
-  const recorder = useWavRecorder(() => finish());
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [panel, setPanel] = useState(newPanel);
   const [speaker, setSpeaker] = useState(0);
   const [opener, setOpener] = useState(() => newOpener(mode, undefined, panel));
   const cut = useRef<{ timer?: ReturnType<typeof setTimeout>; hit: boolean }>({ hit: false });
   const [turns, setTurns] = useState<ChatMessage[]>([]); // everything after the opener
+  const help = useSayHelp(helpPrompt(mode, opener, turns));
+  const recorder = useWavRecorder(() => finish(), help.open);
   const [state, setState] = useState<'idle' | 'recording' | 'busy'>('idle');
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState('');
@@ -168,6 +171,7 @@ export function Conversation({ mode }: { mode: Mode }) {
 
   const status =
     !ready ? 'Talk needs the Azure key, Azure region and Claude key in .env.' :
+    state === 'recording' && help.open ? 'Listening. Take your time, then tap when you are done.' :
     state === 'recording' ? `Listening. Pause for ${SILENCE_SECONDS} seconds or tap when you are done.` :
     state === 'busy' ? (mode === 'interview' ? 'The panel is thinking…' : 'Coach is thinking…') :
     speaking ? `${mode === 'interview' ? panel[speaker].name : 'Coach'} is speaking. Tap the mic to reply.` :
@@ -232,12 +236,13 @@ export function Conversation({ mode }: { mode: Mode }) {
         speaker={speaker}
         coachLine={[...bubbles].reverse().find((m) => m.role === 'assistant')!.content.replace(mode === 'interview' ? /^[^:\n]{1,30}:\s*/ : /^$/, '')}
         myLine={error || tips || (face && `Expression: ${face}`) || [...bubbles].reverse().find((m) => m.role === 'user')?.content}
-        status={status}
+        status={(help.open && error) || status} // open help covers the caption that normally shows errors
         state={state}
         ready={ready}
         onMic={state === 'recording' ? finish : begin}
         onTimeout={finish}
         cameraRef={camera}
+        help={help}
       />
 
       <ScrollView
@@ -265,6 +270,7 @@ export function Conversation({ mode }: { mode: Mode }) {
         {tips ? <Note color="good">{tips}</Note> : null}
         {face ? <Note color="primary">Expression: {face}</Note> : null}
         {error ? <Note>{error}</Note> : null}
+        <SayHelp help={help} />
       </ScrollView>
 
       <View style={[styles.dock, { borderColor: theme.backgroundSelected, paddingBottom: tabInset + Spacing.two }]}>

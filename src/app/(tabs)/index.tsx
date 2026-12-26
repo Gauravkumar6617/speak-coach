@@ -4,11 +4,13 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MicRing } from '@/components/mic-ring';
+import { SayHelp, useSayHelp } from '@/components/say-help';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Note } from '@/components/ui';
 import { Spacing, useTabInset } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { analyze, canTranscribe, config, goalTopic, missingKeys } from '@/lib/api';
+import { helpPrompt } from '@/lib/claude';
 import { MAX_SECONDS, useWavRecorder } from '@/lib/recorder';
 import { dayStreak } from '@/lib/stats';
 import { addSession, loadSessions } from '@/lib/store';
@@ -24,6 +26,7 @@ export default function Practice() {
   const tabInset = useTabInset();
   const recorder = useWavRecorder();
   const [topic, setTopic] = useState(() => randomTopic());
+  const help = useSayHelp(helpPrompt('practice', topic.text, [], topic.goal));
   const [state, setState] = useState<'idle' | 'recording' | 'busy'>('idle');
   const [error, setError] = useState('');
   const [streak, setStreak] = useState(0);
@@ -113,24 +116,40 @@ export default function Practice() {
           </View>
         </View>
 
-        <View style={styles.goal}>
-          <ThemedText type="smallBold" themeColor="textSecondary">Or practise your own goal</ThemedText>
-          <TextInput
-            value={goal}
-            onChangeText={setGoal}
-            placeholder="e.g. start a conversation with someone new and sound confident"
-            placeholderTextColor={theme.textSecondary}
-            multiline
-            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-          />
+        {/* Hidden while help shows, so the words and the mic fit on screen together. */}
+        {!help.open && (
+          <View style={styles.goal}>
+            <ThemedText type="smallBold" themeColor="textSecondary">Or practise your own goal</ThemedText>
+            <TextInput
+              value={goal}
+              onChangeText={setGoal}
+              placeholder="e.g. start a conversation with someone new and sound confident"
+              placeholderTextColor={theme.textSecondary}
+              multiline
+              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+            />
+            <Button
+              compact
+              icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }}
+              title={making && !topic.goal ? 'Creating…' : 'Create task'}
+              onPress={() => fromGoal(goal.trim())}
+              disabled={!goal.trim() || !config.anthropicKey || state !== 'idle' || making}
+            />
+          </View>
+        )}
+
+        <SayHelp help={help} />
+
+        {!help.open && (
           <Button
             compact
-            icon={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }}
-            title={making && !topic.goal ? 'Creating…' : 'Create task'}
-            onPress={() => fromGoal(goal.trim())}
-            disabled={!goal.trim() || !config.anthropicKey || state !== 'idle' || making}
+            variant="secondary"
+            icon={{ ios: 'music.note', android: 'music_note', web: 'music_note' }}
+            title="Learn music"
+            onPress={() => router.push('/music')}
+            disabled={state !== 'idle'}
           />
-        </View>
+        )}
 
         <View style={styles.mic}>
           <MicRing size={160} state={state} disabled={!canTranscribe() || making} onPress={state === 'recording' ? finish : begin} onTimeout={finish} />

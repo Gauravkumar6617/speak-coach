@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import { parseAzure, pronunciationHeader, ssml } from './azure';
-import { buildPrompt, parseFeedback, parseGoalTask, splitReply } from './claude';
+import { buildPrompt, helpPrompt, parseFeedback, parseGoalTask, splitReply } from './claude';
 import { computeMetrics, countFillers, rms } from './metrics';
 import { averageBand, bandSeries, dayStreak, mistakeTypes, type Session } from './stats';
 import { TOPICS } from './topics';
@@ -126,6 +126,16 @@ describe('claude', () => {
     expect(splitReply('Hi there.')).toEqual({ reply: 'Hi there.', face: undefined, tips: undefined });
     expect(splitReply('Hi.\nTIPS: Good opener.\n- Ask her name\nFACE: Smile more.')).toEqual({ reply: 'Hi.', tips: 'Good opener.\n- Ask her name', face: 'Smile more.' });
     expect(splitReply('Hi.\nFACE: Relaxed.\nTIPS: Nice.')).toEqual({ reply: 'Hi.', face: 'Relaxed.', tips: 'Nice.' });
+  });
+
+  it('asks for help with the last thing said to the learner, and only changes when that does', () => {
+    const answered = [{ role: 'user' as const, content: 'I am a cook.' }, { role: 'assistant' as const, content: 'Where do you work?' }];
+    const p = helpPrompt('chat', 'What do you do?', answered);
+    expect(p).toContain('What do you do?');
+    expect(p).toContain('Learner: I am a cook.\nOther person: Where do you work?');
+    expect(helpPrompt('chat', 'What do you do?', [...answered, { role: 'user', content: 'In a hotel.' }])).toBe(p);
+    expect(helpPrompt('chat', 'Hi', [{ role: 'user', content: 'Hello' }])).toBe(helpPrompt('chat', 'Hi'));
+    expect(helpPrompt('practice', 'Describe your day.', [], 'sound confident')).toContain("Learner's goal: sound confident");
   });
 
   it('throws when there is no JSON at all', () => {

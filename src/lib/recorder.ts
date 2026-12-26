@@ -12,8 +12,11 @@ export const SILENCE_SECONDS = 4;
 // ponytail: fixed loudness gate. Raise it if a noisy room never auto-stops; lower it if quiet speakers get cut off.
 const SPEECH_RMS = 600;
 
-/** Records 16 kHz mono 16-bit PCM WAV on iOS (resampled by AVAudioConverter) and Android (AudioRecord). */
-export function useWavRecorder(onSilence?: () => void) {
+/**
+ * Records 16 kHz mono 16-bit PCM WAV on iOS (resampled by AVAudioConverter) and Android (AudioRecord).
+ * While `holdSilence` is true, silence does not count, so the learner has time to read.
+ */
+export function useWavRecorder(onSilence?: () => void, holdSilence = false) {
   const heard = useRef({ speech: false, last: 0, fired: false });
   const { stream } = useAudioStream({
     sampleRate: 16000,
@@ -25,6 +28,7 @@ export function useWavRecorder(onSilence?: () => void) {
       ((b) => {
         const h = heard.current;
         if (rms(b.data) > SPEECH_RMS) Object.assign(h, { speech: true, last: b.timestamp });
+        else if (holdSilence) h.last = b.timestamp;
         else if (h.speech && !h.fired && b.timestamp - h.last > SILENCE_SECONDS) {
           h.fired = true;
           onSilence();

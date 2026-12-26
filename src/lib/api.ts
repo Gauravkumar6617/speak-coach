@@ -2,7 +2,7 @@ import { fetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 
 import { parseAzure, pronunciationHeader, type Pronunciation } from './azure';
-import { buildPrompt, FACE_MARK, GOAL_PROMPT, parseFeedback, parseGoalTask, splitReply, SYSTEM_PROMPT, TIPS_MARK, type Feedback } from './claude';
+import { buildPrompt, FACE_MARK, GOAL_PROMPT, HELP_PROMPT, parseFeedback, parseGoalTask, splitReply, SYSTEM_PROMPT, TIPS_MARK, type Feedback } from './claude';
 import { computeMetrics } from './metrics';
 import type { Session } from './stats';
 import type { Topic } from './topics';
@@ -97,6 +97,13 @@ export const goalTopic = async (goal: string, previous?: string): Promise<Topic>
     ),
     goal,
   );
+
+/** Words the learner can read aloud when they go blank. `prompt` comes from helpPrompt. */
+export async function whatToSay(prompt: string): Promise<string> {
+  const text = (await callClaude(config.anthropicFastModel, HELP_PROMPT, [{ role: 'user', content: prompt }], 'low', 2000)).trim();
+  if (!text) throw new Error('Claude did not return anything to say.');
+  return text;
+}
 
 /** Only the latest turns are sent, so a long chat does not cost more with every reply. */
 const MAX_TURNS = 12;

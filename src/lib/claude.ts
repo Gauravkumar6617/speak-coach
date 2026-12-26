@@ -38,6 +38,43 @@ export const GOAL_PROMPT = `You are an English speaking coach. The learner tells
 
 Reply with JSON only, no markdown: {"task": "the task, addressed to the learner, 1-2 sentences", "tip": "one sentence"}`;
 
+export const HELP_PROMPT = `You help an English learner who is practising speaking and has gone blank. Write exactly what they could say next, in the first person, ready to read aloud.
+
+Use simple, natural spoken English with short sentences and common words, and sound confident and friendly. Stay consistent with anything the learner has already said. Where the answer needs a personal fact you do not know, such as a name, job, place or number, put a short placeholder in square brackets, for example [your job]. If the other person seems uninterested or wants to leave, write a short, polite goodbye instead of pushing on.
+
+Reply with only the words to say: no introduction, no options, no quotation marks, no markdown.`;
+
+/** What the learner is facing right now. Stops at the last thing said to them, so it only changes when there is something new to answer. */
+export function helpPrompt(mode: 'practice' | 'chat' | 'approach' | 'interview', opener: string, turns: { role: 'user' | 'assistant'; content: string }[] = [], goal?: string): string {
+  if (mode === 'practice')
+    return `Speaking task, answered alone in under 60 seconds: ${opener}\n${goal ? `Learner's goal: ${goal}\n` : ''}Write a complete answer of 60 to 90 words.`;
+  const said = turns.slice(0, turns.findLastIndex((t) => t.role === 'assistant') + 1).slice(-12);
+  const start = {
+    chat: `A friendly chat with an English conversation partner, who began: ${opener}`,
+    approach: `A role-play of starting a conversation with a stranger. Be genuine and respectful, with no pick-up lines. The situation: ${opener}`,
+    interview: `A job interview with a panel, which began: ${opener}`,
+  }[mode];
+  return [
+    start,
+    ...said.map((t) => `${t.role === 'user' ? 'Learner' : 'Other person'}: ${t.content}`),
+    `Write the learner's next line, ${mode === 'interview' ? '2 to 4' : '1 to 3'} short sentences.`,
+  ].join('\n');
+}
+
+export const SING_PROMPT = `You are a warm singing and pronunciation coach. The learner sang part of a Hindi or English song without backing music. You get the song, the words speech recognition heard, and pronunciation scores. You cannot hear the recording, so never comment on tune, pitch, rhythm or voice quality.
+
+Speech recognition often mishears singing, so treat odd words as possibly misheard and say so instead of calling them mistakes. Do not write out the song's lyrics; mention only single words or very short phrases the learner sang.
+
+Reply in simple English, plain text with no markdown, under 110 words: one sentence on what went well, then up to three words to practise, each on its own line starting with "- " with how to say it (for Hindi words, add Roman letters), then one tip for the next try. If the scores are high, say so and give fewer words.`;
+
+export const singPrompt = (song: { title: string; artist: string }, language: string, pron: Pronunciation) =>
+  [
+    `Song: "${song.title}" by ${song.artist}. Singing in ${language}.`,
+    `Words heard: """${pron.transcript}"""`,
+    `Azure pronunciation (0-100): accuracy ${pron.accuracy ?? 'n/a'}, fluency ${pron.fluency ?? 'n/a'}.`,
+    `Least clear words: ${pron.weakWords.slice(0, 6).map((w) => `${w.word} (${w.accuracy})`).join(', ') || 'none'}.`,
+  ].join('\n');
+
 const extractJson = (text: string) => {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');

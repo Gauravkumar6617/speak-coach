@@ -2,8 +2,9 @@ import { fetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 
 import { parseAzure, pronunciationHeader, type Pronunciation } from './azure';
-import { buildPrompt, FACE_MARK, GOAL_PROMPT, parseFeedback, parseGoalTask, splitReply, SYSTEM_PROMPT, TIPS_MARK, type Feedback } from './claude';
+import { buildPrompt, FACE_MARK, GOAL_PROMPT, HELP_PROMPT, parseFeedback, parseGoalTask, SING_PROMPT, singPrompt, splitReply, SYSTEM_PROMPT, TIPS_MARK, type Feedback } from './claude';
 import { computeMetrics } from './metrics';
+import { type Language, parseSongs, searchUrl, type Song } from './songs';
 import type { Session } from './stats';
 import type { Topic } from './topics';
 
@@ -29,18 +30,18 @@ export const missingKeys = () =>
 export const canTranscribe = () => !!(config.azureKey && config.azureRegion);
 
 /** Transcribes + scores a WAV, then deletes it. */
-export async function assess(wavUri: string): Promise<Pronunciation> {
+export async function assess(wavUri: string, locale = config.azureLocale): Promise<Pronunciation> {
   try {
-    return await postToAzure(wavUri);
+    return await postToAzure(wavUri, locale);
   } finally {
     new File(wavUri).delete();
   }
 }
 
-async function postToAzure(wavUri: string): Promise<Pronunciation> {
+async function postToAzure(wavUri: string, locale: string): Promise<Pronunciation> {
   const url =
     `https://${config.azureRegion}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1` +
-    `?language=${encodeURIComponent(config.azureLocale)}&format=detailed`;
+    `?language=${encodeURIComponent(locale)}&format=detailed`;
   const res = await fetch(url, {
     method: 'POST',
     headers: {
@@ -97,6 +98,32 @@ export const goalTopic = async (goal: string, previous?: string): Promise<Topic>
     ),
     goal,
   );
+
+/** Words the learner can read aloud when they go blank. `prompt` comes from helpPrompt. */
+export async function whatToSay(prompt: string): Promise<string> {
+  const text = (await callClaude(config.anthropicFastModel, HELP_PROMPT, [{ role: 'user', content: prompt }], 'low', 2000)).trim();
+  if (!text) throw new Error('Claude did not return anything to say.');
+  return text;
+}
+
+export async function searchSongs(query: string): Promise<Song[]> {
+  const res = await fetch(searchUrl(query));
+  if (!res.ok) throw new Error(`Song search failed (HTTP ${res.status}). Wait a minute and try again.`);
+  return parseSongs(await res.json());
+}
+
+export type SungResult = { pron: Pronunciation; coaching: string };
+
+/** Scores a sung WAV. Only Azure failures throw: without Claude the scores and words still show. */
+export async function coachSinging(wavUri: string, song: Song, language: Language): Promise<SungResult> {
+  const pron = await assess(wavUri, language.locale);
+  if (!pron.transcript.trim()) throw new Error('No words were recognized. Sing a bit louder and closer to the mic.');
+  if (!config.anthropicKey) return { pron, coaching: 'Set EXPO_PUBLIC_ANTHROPIC_API_KEY to get coaching tips.' };
+  const coaching = await callClaude(config.anthropicFastModel, SING_PROMPT, [{ role: 'user', content: singPrompt(song, language.title, pron) }], 'low', 2000).catch(
+    (e: Error) => `Coaching unavailable: ${e.message}`,
+  );
+  return { pron, coaching: coaching.trim() };
+}
 
 /** Only the latest turns are sent, so a long chat does not cost more with every reply. */
 const MAX_TURNS = 12;

@@ -1,7 +1,8 @@
 /// <reference types="jest" />
 import { parseAzure, pronunciationHeader, ssml } from './azure';
-import { buildPrompt, helpPrompt, parseFeedback, parseGoalTask, splitReply } from './claude';
+import { buildPrompt, helpPrompt, parseFeedback, parseGoalTask, singPrompt, splitReply } from './claude';
 import { computeMetrics, countFillers, rms } from './metrics';
+import { parseSongs, searchUrl } from './songs';
 import { averageBand, bandSeries, dayStreak, mistakeTypes, type Session } from './stats';
 import { TOPICS } from './topics';
 
@@ -188,5 +189,25 @@ describe('rms', () => {
     expect(rms(new Int16Array([0, 0, 0, 0]).buffer)).toBe(0);
     expect(rms(new Int16Array([1000, -1000, 1000, -1000]).buffer)).toBe(1000);
     expect(rms(new ArrayBuffer(0))).toBe(0);
+  });
+});
+
+describe('songs', () => {
+  it('keeps only songs that can be played, and survives a bad response', () => {
+    const ok = { trackId: 1, trackName: 'Tum Hi Ho', artistName: 'Arijit Singh', previewUrl: 'https://a/p.m4a', artworkUrl100: 'https://a/i.jpg', trackViewUrl: 'https://a/s' };
+    expect(parseSongs({ results: [ok, { ...ok, previewUrl: undefined }, null] })).toEqual([
+      { id: 1, title: 'Tum Hi Ho', artist: 'Arijit Singh', art: 'https://a/i.jpg', preview: 'https://a/p.m4a', link: 'https://a/s' },
+    ]);
+    expect(parseSongs(null)).toEqual([]);
+  });
+
+  it('escapes Hindi and symbols in a search', () => {
+    expect(searchUrl('तुम & me')).toContain(`term=${encodeURIComponent('तुम & me')}&country=IN`);
+  });
+
+  it('tells Claude the song, the words heard and the unclear words', () => {
+    const pron = parseAzure({ RecognitionStatus: 'Success', NBest: [{ Display: 'तुम ही हो', AccuracyScore: 80, Words: [{ Word: 'ही', AccuracyScore: 40 }] }] });
+    const p = singPrompt({ title: 'Tum Hi Ho', artist: 'Arijit Singh' }, 'Hindi', pron);
+    for (const s of ['Tum Hi Ho', 'Singing in Hindi', 'तुम ही हो', 'accuracy 80', 'ही (40)']) expect(p).toContain(s);
   });
 });

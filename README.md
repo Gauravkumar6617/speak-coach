@@ -10,7 +10,7 @@ The **Talk** tab is a spoken back-and-forth conversation. The coach speaks using
 
 **Gone blank?** Tap **What should I say?** in Practice, Talk or Approach (**Help** in the full-screen call and the interview) to see words you can read aloud. It stays on for each new question until you hide it, and pauses the auto-stop on silence while it is showing.
 
-**Learn music** (button on the Practice tab) has an on-screen piano with four songs to follow key by key, a guess-the-note ear game, and a singing exercise that listens to your pitch. It works offline and needs no API keys.
+**Sing songs** (button on the Practice tab) finds real Hindi and English songs. Play a 30-second preview, sing it, and get pronunciation scores and coaching on the words. It does not judge your tune. Search and previews come from Apple's public iTunes Search API, which needs no key.
 
 There is no backend and no account. Sessions are saved to `sessions.json` on the phone.
 
@@ -19,7 +19,7 @@ There is no backend and no account. Sessions are saved to `sessions.json` on the
 - **Recording**: `expo-audio`'s `useAudioStream` writes a 16 kHz, mono, 16-bit PCM WAV on both platforms. iOS resamples the mic with AVAudioConverter, and Android records with AudioRecord at 16 kHz. If a device ever produces a different format, the app refuses to send it and shows the format it got (`src/lib/recorder.ts`).
 - **Azure**: the app sends one POST to the Speech-to-text REST API for short audio (`format=detailed`) with an unscripted `Pronunciation-Assessment` header.
 - **Claude**: the transcript and metrics go to the Messages API, which returns JSON feedback. If Claude fails, the feedback screen still shows the transcript, pronunciation and metrics, with a short note.
-- **Pure logic, unit-tested**: everything in `src/lib/` except `api.ts`, `store.ts`, `recorder.ts`, `voice.ts` and `piano.ts`.
+- **Pure logic, unit-tested**: everything in `src/lib/` except `api.ts`, `store.ts`, `recorder.ts` and `voice.ts`.
 
 ## Setup
 

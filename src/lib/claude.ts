@@ -61,6 +61,20 @@ export function helpPrompt(mode: 'practice' | 'chat' | 'approach' | 'interview',
   ].join('\n');
 }
 
+export const SING_PROMPT = `You are a warm singing and pronunciation coach. The learner sang part of a Hindi or English song without backing music. You get the song, the words speech recognition heard, and pronunciation scores. You cannot hear the recording, so never comment on tune, pitch, rhythm or voice quality.
+
+Speech recognition often mishears singing, so treat odd words as possibly misheard and say so instead of calling them mistakes. Do not write out the song's lyrics; mention only single words or very short phrases the learner sang.
+
+Reply in simple English, plain text with no markdown, under 110 words: one sentence on what went well, then up to three words to practise, each on its own line starting with "- " with how to say it (for Hindi words, add Roman letters), then one tip for the next try. If the scores are high, say so and give fewer words.`;
+
+export const singPrompt = (song: { title: string; artist: string }, language: string, pron: Pronunciation) =>
+  [
+    `Song: "${song.title}" by ${song.artist}. Singing in ${language}.`,
+    `Words heard: """${pron.transcript}"""`,
+    `Azure pronunciation (0-100): accuracy ${pron.accuracy ?? 'n/a'}, fluency ${pron.fluency ?? 'n/a'}.`,
+    `Least clear words: ${pron.weakWords.slice(0, 6).map((w) => `${w.word} (${w.accuracy})`).join(', ') || 'none'}.`,
+  ].join('\n');
+
 const extractJson = (text: string) => {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');

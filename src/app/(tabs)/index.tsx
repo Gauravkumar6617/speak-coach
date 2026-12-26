@@ -145,7 +145,7 @@ export default function Practice() {
             compact
             variant="secondary"
             icon={{ ios: 'music.note', android: 'music_note', web: 'music_note' }}
-            title="Learn music"
+            title="Sing songs"
             onPress={() => router.push('/music')}
             disabled={state !== 'idle'}
           />
